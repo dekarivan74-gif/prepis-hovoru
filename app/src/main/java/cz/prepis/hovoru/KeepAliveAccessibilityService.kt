@@ -15,29 +15,28 @@ class KeepAliveAccessibilityService : AccessibilityService() {
 
     private var monitor: CallStateMonitor? = null
     private var lastMainActivityLaunchAt: Long? = null
+    private var previousCallState = TelephonyManager.CALL_STATE_IDLE
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         monitor = CallStateMonitor(this) { state ->
             val offhook = state == TelephonyManager.CALL_STATE_OFFHOOK
             TranscriptStore.callActive.value = offhook
-            val running = TranscriptStore.status.value == TranscriptStore.Status.RUNNING
 
             if (offhook && Prefs.autoStart(this)) {
-                if (!running) {
-                    try {
-                        TranscriptionService.start(this, auto = true)
-                    } catch (e: Exception) {
-                        TranscriptStore.error.value =
-                            "Android zablokoval automatický start. Spusť přepis ručně."
-                    }
+                if (previousCallState != TelephonyManager.CALL_STATE_OFFHOOK) {
+                    CallAutoStarter.onCallStarted(this)
                 }
                 bringMainActivityToFront()
-            } else if (state == TelephonyManager.CALL_STATE_IDLE &&
-                running && TranscriptStore.autoStarted
-            ) {
-                TranscriptionService.stop(this)
+            } else if (state == TelephonyManager.CALL_STATE_IDLE) {
+                CallAutoStarter.onCallEnded()
+                if (TranscriptStore.status.value == TranscriptStore.Status.RUNNING &&
+                    TranscriptStore.autoStarted
+                ) {
+                    TranscriptionService.stop(this)
+                }
             }
+            previousCallState = state
         }.also { it.start() }
     }
 
