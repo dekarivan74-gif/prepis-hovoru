@@ -13,8 +13,4 @@ object Prefs {
 
     fun autoStart(c: Context): Boolean = sp(c).getBoolean("auto_start", false)
     fun setAutoStart(c: Context, v: Boolean) = sp(c).edit().putBoolean("auto_start", v).apply()
-
-    fun hideMyVoice(c: Context): Boolean = sp(c).getBoolean("hide_my_voice", true)
-    fun setHideMyVoice(c: Context, v: Boolean) =
-        sp(c).edit().putBoolean("hide_my_voice", v).apply()
 }

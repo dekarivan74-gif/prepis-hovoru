@@ -9,13 +9,11 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.util.Log
-import kotlin.math.sqrt
 
 class AudioCapture(
     private val onData: (ByteArray, Int) -> Unit,
     private val onSilence: () -> Unit,
-    private val onSound: () -> Unit,
-    private val shouldHideMyVoice: () -> Boolean = { true }
+    private val onSound: () -> Unit
 ) {
     @Volatile private var running = false
     private var record: AudioRecord? = null
@@ -37,7 +35,6 @@ class AudioCapture(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.MIC
         )
-        var activeSource: Int? = null
         for (src in sources) {
             val r: AudioRecord? = try {
                 AudioRecord(
@@ -56,7 +53,6 @@ class AudioCapture(
             }
             if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); continue }
             record = r
-            activeSource = src
             break
         }
         val rec = record ?: return false
@@ -77,11 +73,9 @@ class AudioCapture(
             }
         }
 
-        val duckLocalSpeech = activeSource != MediaRecorder.AudioSource.VOICE_CALL
         running = true
         thread = Thread({
             val buf = ByteArray(3200) // 100 ms
-            val speechDucker = if (duckLocalSpeech) LocalSpeechDucker() else null
             var quiet = 0
             var warned = false
             while (running) {
@@ -99,11 +93,6 @@ class AudioCapture(
                 } else {
                     quiet = 0
                     if (warned) { warned = false; onSound() }
-                }
-                if (speechDucker != null && shouldHideMyVoice() &&
-                    speechDucker.shouldSuppress(buf, n)
-                ) {
-                    buf.fill(0, 0, n)
                 }
                 onData(buf, n)
             }
@@ -135,50 +124,6 @@ class AudioCapture(
         try { record?.release() } catch (_: Exception) {}
         record = null
         thread = null
-    }
-
-    private class LocalSpeechDucker {
-        private var noiseFloor = INITIAL_NOISE_FLOOR
-        private var previousRms = 0.0
-
-        fun shouldSuppress(bytes: ByteArray, length: Int): Boolean {
-            val sampleCount = length / 2
-            if (sampleCount == 0) return false
-
-            var sumSquares = 0L
-            var index = 0
-            while (index + 1 < length) {
-                val sample = (
-                    (bytes[index + 1].toInt() shl 8) or
-                        (bytes[index].toInt() and 0xFF)
-                    ).toShort().toInt()
-                sumSquares += sample.toLong() * sample
-                index += 2
-            }
-            val rms = sqrt(sumSquares.toDouble() / sampleCount)
-            val highEnergy = rms > maxOf(noiseFloor * ENERGY_RATIO, MINIMUM_RMS)
-            val suddenOnset = rms > maxOf(noiseFloor * ONSET_RATIO, MINIMUM_ONSET_RMS) &&
-                rms > previousRms * ONSET_CHANGE_RATIO &&
-                rms - previousRms > MINIMUM_ONSET_CHANGE
-            val suppress = highEnergy || suddenOnset
-
-            if (!suppress) {
-                val adaptation = if (rms < noiseFloor) 0.12 else 0.02
-                noiseFloor += (rms - noiseFloor) * adaptation
-            }
-            previousRms = rms
-            return suppress
-        }
-
-        private companion object {
-            const val INITIAL_NOISE_FLOOR = 400.0
-            const val ENERGY_RATIO = 3.5
-            const val ONSET_RATIO = 2.5
-            const val MINIMUM_RMS = 1700.0
-            const val MINIMUM_ONSET_RMS = 1400.0
-            const val ONSET_CHANGE_RATIO = 1.8
-            const val MINIMUM_ONSET_CHANGE = 700.0
-        }
     }
 
     private companion object {

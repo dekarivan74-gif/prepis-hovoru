@@ -82,8 +82,7 @@ class TranscriptionService : Service() {
                 TranscriptStore.warning.value =
                     "Mikrofon vrací ticho – systém při hovoru zvuk blokuje. Zapni hlasitý odposlech."
             },
-            onSound = { TranscriptStore.warning.value = "" },
-            shouldHideMyVoice = { Prefs.hideMyVoice(this) }
+            onSound = { TranscriptStore.warning.value = "" }
         )
         if (!c.start()) {
             fail("Nelze spustit záznam zvuku (mikrofon je obsazen nebo zablokován)")

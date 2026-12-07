@@ -87,8 +87,6 @@ fun Screen() {
     var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
-    var hideMyVoice by remember { mutableStateOf(Prefs.hideMyVoice(ctx)) }
-    var hasOverlayAccess by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
 
     val running = status == TranscriptStore.Status.RUNNING
 
@@ -119,12 +117,6 @@ fun Screen() {
                 Toast.LENGTH_LONG
             ).show()
         }
-    }
-
-    val overlaySettingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        hasOverlayAccess = Settings.canDrawOverlays(ctx)
     }
 
     fun setAutoStart(enabled: Boolean) {
@@ -263,32 +255,6 @@ fun Screen() {
             })
             Text("  Automaticky při hovoru (vyžaduje službu Zpřístupnění)", color = Color.White, fontSize = 13.sp)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = hideMyVoice, onCheckedChange = {
-                hideMyVoice = it
-                Prefs.setHideMyVoice(ctx, it)
-            })
-            Text(
-                "  Skrýt můj hlas (přepisovat jen druhou stranu)",
-                color = Color.White,
-                fontSize = 13.sp
-            )
-        }
-        if (autoStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasOverlayAccess) {
-            OutlinedButton(
-                onClick = {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:${ctx.packageName}")
-                    )
-                    overlaySettingsLauncher.launch(intent)
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Povolit automatické zobrazení titulků")
-            }
-        }
-
         // Start / stop
         Button(
             onClick = { if (running) TranscriptionService.stop(ctx) else startNow() },
