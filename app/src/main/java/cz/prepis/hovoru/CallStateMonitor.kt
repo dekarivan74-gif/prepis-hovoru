@@ -17,6 +17,7 @@ class CallStateMonitor(
     private val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
     private var modern: Any? = null
     private var legacy: Any? = null
+    private var listening = false
 
     @RequiresApi(Build.VERSION_CODES.S)
     private class Cb(val f: (Int) -> Unit) : TelephonyCallback(),
@@ -26,6 +27,7 @@ class CallStateMonitor(
 
     @Suppress("DEPRECATION")
     fun start() {
+        if (listening) return
         if (ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)
             != PackageManager.PERMISSION_GRANTED
         ) return
@@ -43,7 +45,10 @@ class CallStateMonitor(
                 legacy = l
                 tm.listen(l, PhoneStateListener.LISTEN_CALL_STATE)
             }
+            listening = true
         } catch (_: Exception) {
+            modern = null
+            legacy = null
         }
     }
 
@@ -61,5 +66,6 @@ class CallStateMonitor(
         }
         modern = null
         legacy = null
+        listening = false
     }
 }

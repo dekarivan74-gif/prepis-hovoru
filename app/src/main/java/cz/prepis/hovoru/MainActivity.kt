@@ -87,6 +87,7 @@ fun Screen() {
     var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
+    var hasOverlayAccess by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
 
     val running = status == TranscriptStore.Status.RUNNING
 
@@ -98,6 +99,53 @@ fun Screen() {
     ) {
         if (hasMic()) TranscriptionService.start(ctx)
         else Toast.makeText(ctx, "Bez oprávnění mikrofonu přepis nepůjde", Toast.LENGTH_LONG).show()
+    }
+
+    val autoStartPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val hasPhoneState = ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
+                PackageManager.PERMISSION_GRANTED
+        if (hasMic() && hasPhoneState) {
+            autoStart = true
+            Prefs.setAutoStart(ctx, true)
+        } else {
+            autoStart = false
+            Prefs.setAutoStart(ctx, false)
+            Toast.makeText(
+                ctx,
+                "Pro automatický přepis povol mikrofon a stav telefonu",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val overlaySettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        hasOverlayAccess = Settings.canDrawOverlays(ctx)
+    }
+
+    fun setAutoStart(enabled: Boolean) {
+        if (!enabled) {
+            autoStart = false
+            Prefs.setAutoStart(ctx, false)
+            return
+        }
+
+        val permissions = arrayOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_PHONE_STATE
+        )
+        if (permissions.all {
+                ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+            }
+        ) {
+            autoStart = true
+            Prefs.setAutoStart(ctx, true)
+        } else {
+            autoStartPermLauncher.launch(permissions)
+        }
     }
 
     fun startNow() {
@@ -210,9 +258,23 @@ fun Screen() {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = autoStart, onCheckedChange = {
-                autoStart = it; Prefs.setAutoStart(ctx, it)
+                setAutoStart(it)
             })
             Text("  Automaticky při hovoru (vyžaduje službu Zpřístupnění)", color = Color.White, fontSize = 13.sp)
+        }
+        if (autoStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasOverlayAccess) {
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${ctx.packageName}")
+                    )
+                    overlaySettingsLauncher.launch(intent)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Povolit automatické zobrazení titulků")
+            }
         }
 
         // Start / stop

@@ -1,6 +1,9 @@
 package cz.prepis.hovoru
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.view.accessibility.AccessibilityEvent
 
@@ -20,12 +23,26 @@ class KeepAliveAccessibilityService : AccessibilityService() {
             TranscriptStore.callActive.value = offhook
             val running = TranscriptStore.status.value == TranscriptStore.Status.RUNNING
 
-            if (offhook && Prefs.autoStart(this) && !running) {
-                try {
-                    TranscriptionService.start(this, auto = true)
-                } catch (e: Exception) {
-                    TranscriptStore.error.value =
-                        "Android zablokoval automatický start. Spusť přepis ručně."
+            if (offhook && Prefs.autoStart(this)) {
+                if (!running) {
+                    try {
+                        TranscriptionService.start(this, auto = true)
+                    } catch (e: Exception) {
+                        TranscriptStore.error.value =
+                            "Android zablokoval automatický start. Spusť přepis ručně."
+                    }
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(this)) {
+                    try {
+                        startActivity(
+                            Intent(this, MainActivity::class.java).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                        )
+                    } catch (e: Exception) {
+                        TranscriptStore.warning.value =
+                            "Nelze automaticky otevřít titulky. Otevři aplikaci ručně."
+                    }
                 }
             } else if (state == TelephonyManager.CALL_STATE_IDLE &&
                 running && TranscriptStore.autoStarted
@@ -35,7 +52,9 @@ class KeepAliveAccessibilityService : AccessibilityService() {
         }.also { it.start() }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        monitor?.start()
+    }
     override fun onInterrupt() {}
 
     override fun onDestroy() {
