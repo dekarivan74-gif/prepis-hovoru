@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -70,6 +73,8 @@ fun Screen() {
     val ctx = LocalContext.current
     val activity = ctx as ComponentActivity
     val clipboard = LocalClipboardManager.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val status by TranscriptStore.status.collectAsState()
     val finalText by TranscriptStore.finalText.collectAsState()
@@ -79,6 +84,7 @@ fun Screen() {
     val callActive by TranscriptStore.callActive.collectAsState()
 
     var apiKey by remember { mutableStateOf(Prefs.apiKey(ctx)) }
+    var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
 
@@ -110,6 +116,13 @@ fun Screen() {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    LaunchedEffect(showApiKeyInput) {
+        if (!showApiKeyInput) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
         }
     }
 
@@ -152,19 +165,33 @@ fun Screen() {
         }
 
         // Nastavení
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { apiKey = it },
-            label = { Text("DEEPGRAM_API_KEY") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (showApiKeyInput) {
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it },
+                label = { Text("DEEPGRAM_API_KEY") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                Prefs.setApiKey(ctx, apiKey)
-                Toast.makeText(ctx, "Klíč uložen", Toast.LENGTH_SHORT).show()
-            }) { Text("Uložit klíč") }
+            if (showApiKeyInput) {
+                Button(onClick = {
+                    val savedApiKey = apiKey.trim()
+                    Prefs.setApiKey(ctx, savedApiKey)
+                    if (savedApiKey.isNotEmpty()) {
+                        apiKey = savedApiKey
+                        showApiKeyInput = false
+                    }
+                    Toast.makeText(ctx, "Klíč uložen", Toast.LENGTH_SHORT).show()
+                }) { Text("Uložit klíč") }
+            } else {
+                OutlinedButton(
+                    onClick = { showApiKeyInput = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) { Text("Změnit API klíč", fontSize = 12.sp) }
+            }
             OutlinedButton(onClick = {
                 ctx.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)

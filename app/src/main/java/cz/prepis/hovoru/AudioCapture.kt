@@ -28,8 +28,9 @@ class AudioCapture(
         val size = maxOf(min, 6400)
 
         val sources = listOf(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.VOICE_CALL,
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.MIC
         )
         for (src in sources) {
