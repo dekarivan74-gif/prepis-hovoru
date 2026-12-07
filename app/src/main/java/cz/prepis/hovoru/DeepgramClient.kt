@@ -1,5 +1,6 @@
 package cz.prepis.hovoru
 
+import android.content.Context
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -8,9 +9,11 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class DeepgramClient(
+    private val context: Context,
     private val apiKey: String,
     private val listener: Listener
 ) {
@@ -23,9 +26,13 @@ class DeepgramClient(
 
     companion object {
         // Když by Nova-3 pro češtinu vracela HTTP 400, zkus model=nova-2.
-        const val URL = "wss://api.deepgram.com/v1/listen" +
-                "?model=nova-3&language=cs&encoding=linear16&sample_rate=16000" +
-                "&interim_results=true&smart_format=true&diarize=true"
+        private const val URL = "wss://api.deepgram.com/v1/listen"
+
+        private fun transcriptionLanguage(locale: Locale): String = when (locale.language) {
+            "zh" -> "zh"
+            "en" -> "en"
+            else -> "cs"
+        }
     }
 
     private val http = OkHttpClient.Builder()
@@ -37,7 +44,11 @@ class DeepgramClient(
 
     fun connect() {
         val req = Request.Builder()
-            .url(URL)
+            .url(
+                "$URL?model=nova-3&language=${transcriptionLanguage(Locale.getDefault())}" +
+                    "&encoding=linear16&sample_rate=16000" +
+                    "&interim_results=true&smart_format=true&diarize=true"
+            )
             .addHeader("Authorization", "Token $apiKey")
             .build()
 
@@ -95,10 +106,10 @@ class DeepgramClient(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val code = response?.code
                 val msg = when (code) {
-                    401, 403 -> "Neplatný API klíč (HTTP $code)"
-                    400 -> "Deepgram odmítl požadavek (HTTP 400) – zkontroluj model/jazyk"
-                    null -> t.message ?: "Spojení selhalo"
-                    else -> "HTTP $code"
+                    401, 403 -> context.getString(R.string.deepgram_invalid_key, code)
+                    400 -> context.getString(R.string.deepgram_request_rejected)
+                    null -> t.message ?: context.getString(R.string.connection_failed)
+                    else -> context.getString(R.string.http_error, code)
                 }
                 listener.onError(msg)
             }

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,6 +90,25 @@ fun Screen() {
     var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
+    var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
+    var speechReady by remember { mutableStateOf(false) }
+
+    DisposableEffect(ctx) {
+        lateinit var engine: TextToSpeech
+        engine = TextToSpeech(ctx.applicationContext) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val languageResult = engine.setLanguage(Locale.getDefault())
+                speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
+        speechEngine = engine
+        onDispose {
+            speechReady = false
+            speechEngine = null
+            engine.shutdown()
+        }
+    }
 
     val running = status == TranscriptStore.Status.RUNNING
 
@@ -97,7 +119,11 @@ fun Screen() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         if (hasMic()) TranscriptionService.start(ctx)
-        else Toast.makeText(ctx, "Bez oprávnění mikrofonu přepis nepůjde", Toast.LENGTH_LONG).show()
+        else Toast.makeText(
+            ctx,
+            ctx.getString(R.string.permission_mic_denied),
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     val autoStartPermLauncher = rememberLauncherForActivityResult(
@@ -113,7 +139,7 @@ fun Screen() {
             Prefs.setAutoStart(ctx, false)
             Toast.makeText(
                 ctx,
-                "Pro automatický přepis povol mikrofon a stav telefonu",
+                ctx.getString(R.string.autostart_permissions_required),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -171,9 +197,9 @@ fun Screen() {
     LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
 
     val statusText = when (status) {
-        TranscriptStore.Status.READY -> "Připraveno"
-        TranscriptStore.Status.RUNNING -> "Přepis běží..."
-        TranscriptStore.Status.ERROR -> "Chyba připojení"
+        TranscriptStore.Status.READY -> ctx.getString(R.string.status_ready)
+        TranscriptStore.Status.RUNNING -> ctx.getString(R.string.status_running)
+        TranscriptStore.Status.ERROR -> ctx.getString(R.string.status_error)
     }
     val statusColor = when (status) {
         TranscriptStore.Status.READY -> Color(0xFF2E7D32)
@@ -196,7 +222,11 @@ fun Screen() {
         ) {
             Column {
                 Text(statusText, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                if (callActive) Text("Hovor probíhá", color = Color.White, fontSize = 14.sp)
+                if (callActive) Text(
+                    ctx.getString(R.string.call_in_progress),
+                    color = Color.White,
+                    fontSize = 14.sp
+                )
                 if (status == TranscriptStore.Status.ERROR && error.isNotEmpty())
                     Text(error, color = Color.White, fontSize = 14.sp)
             }
@@ -210,7 +240,7 @@ fun Screen() {
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
-                label = { Text("DEEPGRAM_API_KEY") },
+                label = { Text(ctx.getString(R.string.api_key_label)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth()
@@ -225,35 +255,39 @@ fun Screen() {
                         apiKey = savedApiKey
                         showApiKeyInput = false
                     }
-                    Toast.makeText(ctx, "Klíč uložen", Toast.LENGTH_SHORT).show()
-                }) { Text("Uložit klíč") }
+                    Toast.makeText(ctx, R.string.api_key_saved, Toast.LENGTH_SHORT).show()
+                }) { Text(ctx.getString(R.string.save_api_key)) }
             } else {
                 OutlinedButton(
                     onClick = { showApiKeyInput = true },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text("Změnit API klíč", fontSize = 12.sp) }
+                ) { Text(ctx.getString(R.string.change_api_key), fontSize = 12.sp) }
             }
             OutlinedButton(onClick = {
                 ctx.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                         .setData(Uri.parse("package:${ctx.packageName}"))
                 )
-            }) { Text("Mikrofon") }
+            }) { Text(ctx.getString(R.string.microphone)) }
             OutlinedButton(onClick = {
                 ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }) { Text("Zpřístupnění") }
+            }) { Text(ctx.getString(R.string.accessibility)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = keepAwake, onCheckedChange = {
                 keepAwake = it; Prefs.setKeepAwake(ctx, it)
             })
-            Text("  Nechat displej svítit", color = Color.White)
+            Text(ctx.getString(R.string.keep_screen_on), color = Color.White)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = autoStart, onCheckedChange = {
                 setAutoStart(it)
             })
-            Text("  Automaticky při hovoru (vyžaduje službu Zpřístupnění)", color = Color.White, fontSize = 13.sp)
+            Text(
+                ctx.getString(R.string.auto_start_call),
+                color = Color.White,
+                fontSize = 13.sp
+            )
         }
         // Start / stop
         Button(
@@ -265,7 +299,12 @@ fun Screen() {
                 .fillMaxWidth()
                 .padding(vertical = 2.dp)
         ) {
-            Text(if (running) "Zastavit přepis" else "Spustit přepis", fontSize = 20.sp)
+            Text(
+                ctx.getString(
+                    if (running) R.string.stop_transcription else R.string.start_transcription
+                ),
+                fontSize = 20.sp
+            )
         }
 
         // Titulky
@@ -285,14 +324,20 @@ fun Screen() {
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium
                             )
-                        ) { append("Mluvčí 1: ") }
+                        ) {
+                            append(ctx.getString(R.string.speaker_one))
+                            append(' ')
+                        }
                         1 -> withStyle(
                             SpanStyle(
                                 color = speakerColor.copy(alpha = 0.75f),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium
                             )
-                        ) { append("Mluvčí 2: ") }
+                        ) {
+                            append(ctx.getString(R.string.speaker_two))
+                            append(' ')
+                        }
                     }
                     append(segment.text)
                 }
@@ -311,21 +356,51 @@ fun Screen() {
                 .verticalScroll(scroll)
         ) {
             Text(
-                text = if (captions.isEmpty()) AnnotatedString("Zde se objeví přepis…") else captions,
+                text = if (captions.isEmpty()) {
+                    AnnotatedString(ctx.getString(R.string.transcript_placeholder))
+                } else {
+                    captions
+                },
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
                 color = Color.Gray
             )
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(
+                R.string.quick_reply_wait,
+                R.string.quick_reply_understood,
+                R.string.quick_reply_later
+            ).forEach { reply ->
+                OutlinedButton(
+                    onClick = {
+                        speechEngine?.speak(
+                            ctx.getString(reply),
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "quick_reply_$reply"
+                        )
+                    },
+                    enabled = speechReady,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                ) {
+                    Text(ctx.getString(reply), fontSize = 11.sp)
+                }
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { TranscriptStore.clear() }) { Text("Vymazat text") }
+            OutlinedButton(onClick = { TranscriptStore.clear() }) {
+                Text(ctx.getString(R.string.clear_text))
+            }
             OutlinedButton(onClick = {
                 val all = (TranscriptStore.fullPlainText() +
                     (if (interim.isNotEmpty()) "\n$interim" else "")).trim()
                 clipboard.setText(AnnotatedString(all))
-                Toast.makeText(ctx, "Zkopírováno", Toast.LENGTH_SHORT).show()
-            }) { Text("Kopírovat") }
+                Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
+            }) { Text(ctx.getString(R.string.copy)) }
         }
     }
 }

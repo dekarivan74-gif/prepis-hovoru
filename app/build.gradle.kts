@@ -39,7 +39,10 @@ android {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("persistentDebug")
         }
-        release { isMinifyEnabled = false }
+        release {
+            signingConfig = signingConfigs.getByName("persistentDebug")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {

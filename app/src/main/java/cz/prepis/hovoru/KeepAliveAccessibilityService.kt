@@ -74,8 +74,7 @@ class KeepAliveAccessibilityService : AccessibilityService() {
                 )
             )
         } catch (e: Exception) {
-            TranscriptStore.warning.value =
-                "Nelze automaticky otevřít titulky. Otevři aplikaci ručně."
+            TranscriptStore.warning.value = getString(R.string.open_captions_warning)
         }
     }
 

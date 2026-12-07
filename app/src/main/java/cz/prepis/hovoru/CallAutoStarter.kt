@@ -18,8 +18,7 @@ internal object CallAutoStarter {
         try {
             TranscriptionService.start(context, auto = true)
         } catch (_: Exception) {
-            TranscriptStore.error.value =
-                "Android zablokoval automatický start. Spusť přepis ručně."
+            TranscriptStore.error.value = context.getString(R.string.automatic_start_blocked)
         }
         scheduleActivityLaunches(context.applicationContext)
     }
@@ -55,7 +54,7 @@ internal object CallAutoStarter {
             PackageManager.PERMISSION_GRANTED
         ) {
             TranscriptStore.warning.value =
-                "Nelze ověřit stav hovoru. Povol přístup ke stavu telefonu."
+                context.getString(R.string.call_state_permission_warning)
             return false
         }
 
@@ -64,8 +63,7 @@ internal object CallAutoStarter {
                 context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
             telephony.callState == TelephonyManager.CALL_STATE_OFFHOOK
         } catch (_: SecurityException) {
-            TranscriptStore.warning.value =
-                "Nelze ověřit stav hovoru. Otevři aplikaci ručně."
+            TranscriptStore.warning.value = context.getString(R.string.call_state_check_warning)
             false
         }
     }
@@ -80,8 +78,7 @@ internal object CallAutoStarter {
                 )
             )
         } catch (_: Exception) {
-            TranscriptStore.warning.value =
-                "Nelze automaticky otevřít titulky. Otevři aplikaci ručně."
+            TranscriptStore.warning.value = context.getString(R.string.open_captions_warning)
         }
     }
 }

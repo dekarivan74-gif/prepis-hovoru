@@ -38,12 +38,12 @@ class TranscriptionService : Service() {
         if (client != null) return START_NOT_STICKY
 
         if (!enterForeground()) {
-            fail("Nelze spustit službu na popředí (chybí oprávnění mikrofonu?)")
+            fail(getString(R.string.service_foreground_error))
             return START_NOT_STICKY
         }
         val key = Prefs.apiKey(this)
         if (key.isBlank()) {
-            fail("Chybí Deepgram API klíč – ulož ho v nastavení")
+            fail(getString(R.string.missing_api_key))
             return START_NOT_STICKY
         }
 
@@ -53,7 +53,7 @@ class TranscriptionService : Service() {
 
         TranscriptStore.begin()
 
-        client = DeepgramClient(key, object : DeepgramClient.Listener {
+        client = DeepgramClient(this, key, object : DeepgramClient.Listener {
             override fun onOpen() = startCapture()
 
             override fun onTranscript(text: String, isFinal: Boolean, speakerId: Int) {
@@ -79,13 +79,12 @@ class TranscriptionService : Service() {
         val c = AudioCapture(
             onData = { buf, len -> client?.sendAudio(buf, len) },
             onSilence = {
-                TranscriptStore.warning.value =
-                    "Mikrofon vrací ticho – systém při hovoru zvuk blokuje. Zapni hlasitý odposlech."
+                TranscriptStore.warning.value = getString(R.string.microphone_silence_warning)
             },
             onSound = { TranscriptStore.warning.value = "" }
         )
         if (!c.start()) {
-            fail("Nelze spustit záznam zvuku (mikrofon je obsazen nebo zablokován)")
+            fail(getString(R.string.audio_recording_error))
             return
         }
         capture = c
@@ -100,14 +99,18 @@ class TranscriptionService : Service() {
     private fun enterForeground(): Boolean = try {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Přepis hovoru", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL,
+                getString(R.string.notification_channel),
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
         val pi = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Přepis běží")
-            .setContentText("Zvuk z mikrofonu se posílá do Deepgramu")
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pi)
             .setOngoing(true)
