@@ -16,7 +16,7 @@ class DeepgramClient(
 ) {
     interface Listener {
         fun onOpen()
-        fun onTranscript(text: String, isFinal: Boolean)
+        fun onTranscript(text: String, isFinal: Boolean, speakerId: Int)
         fun onError(message: String)
         fun onClosed()
     }
@@ -25,7 +25,7 @@ class DeepgramClient(
         // Když by Nova-3 pro češtinu vracela HTTP 400, zkus model=nova-2.
         const val URL = "wss://api.deepgram.com/v1/listen" +
                 "?model=nova-3&language=cs&encoding=linear16&sample_rate=16000" +
-                "&interim_results=true&smart_format=true"
+                "&interim_results=true&smart_format=true&diarize=true"
     }
 
     private val http = OkHttpClient.Builder()
@@ -53,9 +53,41 @@ class DeepgramClient(
                     val alt = j.optJSONObject("channel")
                         ?.optJSONArray("alternatives")
                         ?.optJSONObject(0)
-                    val t = alt?.optString("transcript").orEmpty()
-                    if (t.isBlank()) return
-                    listener.onTranscript(t, j.optBoolean("is_final"))
+                    val transcript = alt?.optString("transcript").orEmpty()
+                    val isFinal = j.optBoolean("is_final")
+                    val words = alt?.optJSONArray("words")
+                    if (words == null || words.length() == 0) {
+                        if (transcript.isNotBlank()) {
+                            listener.onTranscript(transcript, isFinal, 0)
+                        }
+                        return
+                    }
+
+                    var currentSpeaker: Int? = null
+                    val currentText = StringBuilder()
+                    fun dispatchSegment() {
+                        val speaker = currentSpeaker ?: return
+                        if (currentText.isNotEmpty()) {
+                            listener.onTranscript(currentText.toString(), isFinal, speaker)
+                            currentText.setLength(0)
+                        }
+                    }
+
+                    for (index in 0 until words.length()) {
+                        val word = words.optJSONObject(index) ?: continue
+                        val wordText = word.optString("punctuated_word")
+                            .ifBlank { word.optString("word") }
+                        if (wordText.isBlank()) continue
+
+                        val speaker = word.optInt("speaker", 0)
+                        if (currentSpeaker != speaker) {
+                            dispatchSegment()
+                            currentSpeaker = speaker
+                        }
+                        if (currentText.isNotEmpty()) currentText.append(' ')
+                        currentText.append(wordText)
+                    }
+                    dispatchSegment()
                 } catch (_: Exception) {
                 }
             }

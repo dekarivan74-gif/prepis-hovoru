@@ -77,7 +77,7 @@ fun Screen() {
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val status by TranscriptStore.status.collectAsState()
-    val finalText by TranscriptStore.finalText.collectAsState()
+    val finalSegments by TranscriptStore.finalSegments.collectAsState()
     val interim by TranscriptStore.interim.collectAsState()
     val error by TranscriptStore.error.collectAsState()
     val warning by TranscriptStore.warning.collectAsState()
@@ -270,10 +270,36 @@ fun Screen() {
 
         // Titulky
         val captions = buildAnnotatedString {
-            withStyle(SpanStyle(color = Color.White)) { append(finalText) }
+            finalSegments.forEachIndexed { index, segment ->
+                if (index > 0) append("\n")
+                val speakerColor = when (segment.speaker) {
+                    0 -> Color(0xFF38BDF8)
+                    1 -> Color(0xFFFACC15)
+                    else -> Color(0xFF4ADE80)
+                }
+                withStyle(SpanStyle(color = speakerColor)) {
+                    when (segment.speaker) {
+                        0 -> withStyle(
+                            SpanStyle(
+                                color = speakerColor.copy(alpha = 0.75f),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        ) { append("Mluvčí 1: ") }
+                        1 -> withStyle(
+                            SpanStyle(
+                                color = speakerColor.copy(alpha = 0.75f),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        ) { append("Mluvčí 2: ") }
+                    }
+                    append(segment.text)
+                }
+            }
             if (interim.isNotEmpty()) {
-                if (finalText.isNotEmpty()) append("\n")
-                withStyle(SpanStyle(color = Color(0xFF9E9E9E))) { append(interim) }
+                if (finalSegments.isNotEmpty()) append("\n")
+                withStyle(SpanStyle(color = Color(0xFF94A3B8))) { append(interim) }
             }
         }
         Box(
@@ -295,7 +321,8 @@ fun Screen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { TranscriptStore.clear() }) { Text("Vymazat text") }
             OutlinedButton(onClick = {
-                val all = (finalText + (if (interim.isNotEmpty()) "\n$interim" else "")).trim()
+                val all = (TranscriptStore.fullPlainText() +
+                    (if (interim.isNotEmpty()) "\n$interim" else "")).trim()
                 clipboard.setText(AnnotatedString(all))
                 Toast.makeText(ctx, "Zkopírováno", Toast.LENGTH_SHORT).show()
             }) { Text("Kopírovat") }

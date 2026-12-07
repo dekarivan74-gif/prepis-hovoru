@@ -212,14 +212,16 @@ object Prefs {
 FILES[KT + "TranscriptStore.kt"] = r'''package cz.prepis.hovoru
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+
+data class TranscriptSegment(val speaker: Int, val text: String)
 
 object TranscriptStore {
     enum class Status { READY, RUNNING, ERROR }
 
     val status = MutableStateFlow(Status.READY)
-    val finalText = MutableStateFlow("")
+    val finalSegments = MutableStateFlow<List<TranscriptSegment>>(emptyList())
     val interim = MutableStateFlow("")
+    val interimSpeaker = MutableStateFlow(0)
     val error = MutableStateFlow("")
     val warning = MutableStateFlow("")
     val callActive = MutableStateFlow(false)
@@ -230,16 +232,25 @@ object TranscriptStore {
         error.value = ""
         warning.value = ""
         interim.value = ""
+        interimSpeaker.value = 0
         status.value = Status.RUNNING
     }
 
-    fun appendFinal(t: String) {
-        finalText.update { if (it.isEmpty()) t else "$it\n$t" }
+    fun appendFinal(text: String, speaker: Int) {
+        finalSegments.value = finalSegments.value + TranscriptSegment(speaker, text)
+    }
+
+    fun fullPlainText(): String = finalSegments.value.joinToString("\n") { it.text }
+
+    fun setInterim(text: String, speaker: Int) {
+        interim.value = text
+        interimSpeaker.value = speaker
     }
 
     fun clear() {
-        finalText.value = ""
+        finalSegments.value = emptyList()
         interim.value = ""
+        interimSpeaker.value = 0
     }
 }
 '''
@@ -261,7 +272,7 @@ class DeepgramClient(
 ) {
     interface Listener {
         fun onOpen()
-        fun onTranscript(text: String, isFinal: Boolean)
+        fun onTranscript(text: String, isFinal: Boolean, speakerId: Int)
         fun onError(message: String)
         fun onClosed()
     }
@@ -270,7 +281,7 @@ class DeepgramClient(
         // Když by Nova-3 pro češtinu vracela HTTP 400, zkus model=nova-2.
         const val URL = "wss://api.deepgram.com/v1/listen" +
                 "?model=nova-3&language=cs&encoding=linear16&sample_rate=16000" +
-                "&interim_results=true&smart_format=true"
+                "&interim_results=true&smart_format=true&diarize=true"
     }
 
     private val http = OkHttpClient.Builder()
@@ -298,9 +309,41 @@ class DeepgramClient(
                     val alt = j.optJSONObject("channel")
                         ?.optJSONArray("alternatives")
                         ?.optJSONObject(0)
-                    val t = alt?.optString("transcript").orEmpty()
-                    if (t.isBlank()) return
-                    listener.onTranscript(t, j.optBoolean("is_final"))
+                    val transcript = alt?.optString("transcript").orEmpty()
+                    val isFinal = j.optBoolean("is_final")
+                    val words = alt?.optJSONArray("words")
+                    if (words == null || words.length() == 0) {
+                        if (transcript.isNotBlank()) {
+                            listener.onTranscript(transcript, isFinal, 0)
+                        }
+                        return
+                    }
+
+                    var currentSpeaker: Int? = null
+                    val currentText = StringBuilder()
+                    fun dispatchSegment() {
+                        val speaker = currentSpeaker ?: return
+                        if (currentText.isNotEmpty()) {
+                            listener.onTranscript(currentText.toString(), isFinal, speaker)
+                            currentText.setLength(0)
+                        }
+                    }
+
+                    for (index in 0 until words.length()) {
+                        val word = words.optJSONObject(index) ?: continue
+                        val wordText = word.optString("punctuated_word")
+                            .ifBlank { word.optString("word") }
+                        if (wordText.isBlank()) continue
+
+                        val speaker = word.optInt("speaker", 0)
+                        if (currentSpeaker != speaker) {
+                            dispatchSegment()
+                            currentSpeaker = speaker
+                        }
+                        if (currentText.isNotEmpty()) currentText.append(' ')
+                        currentText.append(wordText)
+                    }
+                    dispatchSegment()
                 } catch (_: Exception) {
                 }
             }
@@ -505,12 +548,12 @@ class TranscriptionService : Service() {
         client = DeepgramClient(key, object : DeepgramClient.Listener {
             override fun onOpen() = startCapture()
 
-            override fun onTranscript(text: String, isFinal: Boolean) {
+            override fun onTranscript(text: String, isFinal: Boolean, speakerId: Int) {
                 if (isFinal) {
-                    TranscriptStore.appendFinal(text)
-                    TranscriptStore.interim.value = ""
+                    TranscriptStore.appendFinal(text, speakerId)
+                    TranscriptStore.setInterim("", 0)
                 } else {
-                    TranscriptStore.interim.value = text
+                    TranscriptStore.setInterim(text, speakerId)
                 }
             }
 
@@ -583,6 +626,7 @@ class TranscriptionService : Service() {
             TranscriptStore.status.value = TranscriptStore.Status.READY
         }
         TranscriptStore.interim.value = ""
+        TranscriptStore.interimSpeaker.value = 0
         TranscriptStore.warning.value = ""
         super.onDestroy()
     }
@@ -778,7 +822,7 @@ fun Screen() {
     val clipboard = LocalClipboardManager.current
 
     val status by TranscriptStore.status.collectAsState()
-    val finalText by TranscriptStore.finalText.collectAsState()
+    val finalSegments by TranscriptStore.finalSegments.collectAsState()
     val interim by TranscriptStore.interim.collectAsState()
     val error by TranscriptStore.error.collectAsState()
     val warning by TranscriptStore.warning.collectAsState()
@@ -909,10 +953,36 @@ fun Screen() {
 
         // Titulky
         val captions = buildAnnotatedString {
-            withStyle(SpanStyle(color = Color.White)) { append(finalText) }
+            finalSegments.forEachIndexed { index, segment ->
+                if (index > 0) append("\n")
+                val speakerColor = when (segment.speaker) {
+                    0 -> Color(0xFF38BDF8)
+                    1 -> Color(0xFFFACC15)
+                    else -> Color(0xFF4ADE80)
+                }
+                withStyle(SpanStyle(color = speakerColor)) {
+                    when (segment.speaker) {
+                        0 -> withStyle(
+                            SpanStyle(
+                                color = speakerColor.copy(alpha = 0.75f),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        ) { append("Mluvčí 1: ") }
+                        1 -> withStyle(
+                            SpanStyle(
+                                color = speakerColor.copy(alpha = 0.75f),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        ) { append("Mluvčí 2: ") }
+                    }
+                    append(segment.text)
+                }
+            }
             if (interim.isNotEmpty()) {
-                if (finalText.isNotEmpty()) append("\n")
-                withStyle(SpanStyle(color = Color(0xFF9E9E9E))) { append(interim) }
+                if (finalSegments.isNotEmpty()) append("\n")
+                withStyle(SpanStyle(color = Color(0xFF94A3B8))) { append(interim) }
             }
         }
         Box(
@@ -934,7 +1004,8 @@ fun Screen() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { TranscriptStore.clear() }) { Text("Vymazat text") }
             OutlinedButton(onClick = {
-                val all = (finalText + (if (interim.isNotEmpty()) "\n$interim" else "")).trim()
+                val all = (TranscriptStore.fullPlainText() +
+                    (if (interim.isNotEmpty()) "\n$interim" else "")).trim()
                 clipboard.setText(AnnotatedString(all))
                 Toast.makeText(ctx, "Zkopírováno", Toast.LENGTH_SHORT).show()
             }) { Text("Kopírovat") }

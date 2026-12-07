@@ -56,12 +56,12 @@ class TranscriptionService : Service() {
         client = DeepgramClient(key, object : DeepgramClient.Listener {
             override fun onOpen() = startCapture()
 
-            override fun onTranscript(text: String, isFinal: Boolean) {
+            override fun onTranscript(text: String, isFinal: Boolean, speakerId: Int) {
                 if (isFinal) {
-                    TranscriptStore.appendFinal(text)
-                    TranscriptStore.interim.value = ""
+                    TranscriptStore.appendFinal(text, speakerId)
+                    TranscriptStore.setInterim("", 0)
                 } else {
-                    TranscriptStore.interim.value = text
+                    TranscriptStore.setInterim(text, speakerId)
                 }
             }
 
@@ -134,6 +134,7 @@ class TranscriptionService : Service() {
             TranscriptStore.status.value = TranscriptStore.Status.READY
         }
         TranscriptStore.interim.value = ""
+        TranscriptStore.interimSpeaker.value = 0
         TranscriptStore.warning.value = ""
         super.onDestroy()
     }
