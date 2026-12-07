@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val debugStorePassword = providers.gradleProperty("prepisDebugStorePassword")
+    .orElse(providers.environmentVariable("PREPIS_DEBUG_STORE_PASSWORD"))
+val debugKeyPassword = providers.gradleProperty("prepisDebugKeyPassword")
+    .orElse(providers.environmentVariable("PREPIS_DEBUG_KEY_PASSWORD"))
+
 android {
     namespace = "cz.prepis.hovoru"
     compileSdk = 34
@@ -11,11 +16,29 @@ android {
         applicationId = "cz.prepis.hovoru"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
     }
 
+    signingConfigs {
+        create("persistentDebug") {
+            storeFile = file("my-release-key.jks")
+            storePassword = debugStorePassword.orNull
+                ?: throw GradleException(
+                    "Set prepisDebugStorePassword in Gradle properties or PREPIS_DEBUG_STORE_PASSWORD."
+                )
+            keyAlias = "prepis"
+            keyPassword = debugKeyPassword.orNull
+                ?: throw GradleException(
+                    "Set prepisDebugKeyPassword in Gradle properties or PREPIS_DEBUG_KEY_PASSWORD."
+                )
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("persistentDebug")
+        }
         release { isMinifyEnabled = false }
     }
 
