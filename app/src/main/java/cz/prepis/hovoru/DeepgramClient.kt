@@ -1,0 +1,91 @@
+package cz.prepis.hovoru
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+class DeepgramClient(
+    private val apiKey: String,
+    private val listener: Listener
+) {
+    interface Listener {
+        fun onOpen()
+        fun onTranscript(text: String, isFinal: Boolean)
+        fun onError(message: String)
+        fun onClosed()
+    }
+
+    companion object {
+        // Když by Nova-3 pro češtinu vracela HTTP 400, zkus model=nova-2.
+        const val URL = "wss://api.deepgram.com/v1/listen" +
+                "?model=nova-3&language=cs&encoding=linear16&sample_rate=16000" +
+                "&interim_results=true&smart_format=true"
+    }
+
+    private val http = OkHttpClient.Builder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
+        .build()
+
+    private var ws: WebSocket? = null
+
+    fun connect() {
+        val req = Request.Builder()
+            .url(URL)
+            .addHeader("Authorization", "Token $apiKey")
+            .build()
+
+        ws = http.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                listener.onOpen()
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val j = JSONObject(text)
+                    if (j.optString("type") != "Results") return
+                    val alt = j.optJSONObject("channel")
+                        ?.optJSONArray("alternatives")
+                        ?.optJSONObject(0)
+                    val t = alt?.optString("transcript").orEmpty()
+                    if (t.isBlank()) return
+                    listener.onTranscript(t, j.optBoolean("is_final"))
+                } catch (_: Exception) {
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val code = response?.code
+                val msg = when (code) {
+                    401, 403 -> "Neplatný API klíč (HTTP $code)"
+                    400 -> "Deepgram odmítl požadavek (HTTP 400) – zkontroluj model/jazyk"
+                    null -> t.message ?: "Spojení selhalo"
+                    else -> "HTTP $code"
+                }
+                listener.onError(msg)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                listener.onClosed()
+            }
+        })
+    }
+
+    fun sendAudio(buf: ByteArray, len: Int) {
+        ws?.send(ByteString.of(buf, 0, len))
+    }
+
+    fun close() {
+        try {
+            ws?.send("{\"type\":\"CloseStream\"}")
+            ws?.close(1000, null)
+        } catch (_: Exception) {
+        }
+        ws = null
+    }
+}

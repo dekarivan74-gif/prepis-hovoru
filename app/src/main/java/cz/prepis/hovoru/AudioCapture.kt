@@ -1,0 +1,108 @@
+package cz.prepis.hovoru
+
+import android.annotation.SuppressLint
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
+
+class AudioCapture(
+    private val onData: (ByteArray, Int) -> Unit,
+    private val onSilence: () -> Unit,
+    private val onSound: () -> Unit
+) {
+    @Volatile private var running = false
+    private var record: AudioRecord? = null
+    private var thread: Thread? = null
+    private val effects = mutableListOf<AudioEffect>()
+
+    @SuppressLint("MissingPermission")
+    fun start(): Boolean {
+        val rate = 16000
+        val min = AudioRecord.getMinBufferSize(
+            rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (min <= 0) return false
+        val size = maxOf(min, 6400)
+
+        val sources = listOf(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.MIC
+        )
+        for (src in sources) {
+            val r: AudioRecord? = try {
+                AudioRecord(
+                    src, rate, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, size
+                )
+            } catch (e: Exception) {
+                null
+            }
+            if (r == null) continue
+            if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); continue }
+            try {
+                r.startRecording()
+            } catch (e: Exception) {
+                r.release(); continue
+            }
+            if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) { r.release(); continue }
+            record = r
+            break
+        }
+        val rec = record ?: return false
+
+        try {
+            if (AcousticEchoCanceler.isAvailable()) {
+                AcousticEchoCanceler.create(rec.audioSessionId)?.let {
+                    it.setEnabled(true); effects += it
+                }
+            }
+            if (AutomaticGainControl.isAvailable()) {
+                AutomaticGainControl.create(rec.audioSessionId)?.let {
+                    it.setEnabled(true); effects += it
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        running = true
+        thread = Thread({
+            val buf = ByteArray(3200) // 100 ms
+            var quiet = 0
+            var warned = false
+            while (running) {
+                val n = rec.read(buf, 0, buf.size)
+                if (n < 0) break
+                if (n == 0) continue
+
+                var silent = true
+                for (i in 0 until n) {
+                    if (buf[i].toInt() != 0) { silent = false; break }
+                }
+                if (silent) {
+                    quiet++
+                    if (quiet >= 30 && !warned) { warned = true; onSilence() }
+                } else {
+                    quiet = 0
+                    if (warned) { warned = false; onSound() }
+                }
+                onData(buf, n)
+            }
+        }, "audio-capture").also { it.start() }
+        return true
+    }
+
+    fun stop() {
+        running = false
+        try { record?.stop() } catch (_: Exception) {}
+        try { thread?.join(1000) } catch (_: InterruptedException) {}
+        effects.forEach { try { it.release() } catch (_: Exception) {} }
+        effects.clear()
+        try { record?.release() } catch (_: Exception) {}
+        record = null
+        thread = null
+    }
+}

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Přepis hovoru</string>
+    <string name="a11y_description">Pomocná služba, která drží aplikaci naživu během hovoru a může automaticky spustit přepis. Nečte obsah obrazovky.</string>
+</resources>
