@@ -87,6 +87,7 @@ fun Screen() {
     var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
+    var hideMyVoice by remember { mutableStateOf(Prefs.hideMyVoice(ctx)) }
     var hasOverlayAccess by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
 
     val running = status == TranscriptStore.Status.RUNNING
@@ -261,6 +262,17 @@ fun Screen() {
                 setAutoStart(it)
             })
             Text("  Automaticky při hovoru (vyžaduje službu Zpřístupnění)", color = Color.White, fontSize = 13.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = hideMyVoice, onCheckedChange = {
+                hideMyVoice = it
+                Prefs.setHideMyVoice(ctx, it)
+            })
+            Text(
+                "  Skrýt můj hlas (přepisovat jen druhou stranu)",
+                color = Color.White,
+                fontSize = 13.sp
+            )
         }
         if (autoStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasOverlayAccess) {
             OutlinedButton(
