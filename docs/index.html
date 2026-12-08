@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Přepis hovoru – Živé titulky | Live Call Captions</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+      color: white;
+      padding: 20px;
+    }
+    .nav {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+    .logo-box {
+      width: 40px;
+      height: 40px;
+      background: #0f766e;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+    .lang-switch button {
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: white;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .lang-switch button.active {
+      background: white;
+      color: var(--primary);
+    }
+    .hero {
+      max-width: 960px;
+      margin: 36px auto 20px;
+      text-align: center;
+      padding: 0 16px;
+    }
+    .hero h1 { font-size: 2.1rem; margin-bottom: 12px; line-height: 1.25; }
+    .hero p { font-size: 1.1rem; opacity: 0.95; max-width: 680px; margin: 0 auto 24px; }
+    .badge {
+      display: inline-block;
+      background: white;
+      color: var(--primary-dark);
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 999px;
+      text-decoration: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+    h2 {
+      font-size: 1.6rem;
+      color: var(--primary-dark);
+      margin: 36px 0 18px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.04);
+    }
+    .card h3 { font-size: 1.1rem; margin-bottom: 8px; color: var(--primary); }
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .step { grid-template-columns: 1fr; }
+    }
+    .step-num {
+      display: inline-block;
+      background: var(--primary);
+      color: white;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+    .img-slot {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f1f5f9;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 14px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .img-slot img {
+      max-width: 100%;
+      border-radius: 8px;
+      display: block;
+    }
+    details {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 12px;
+    }
+    summary {
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+    }
+    details p {
+      margin-top: 10px;
+      color: #334155;
+    }
+    footer {
+      text-align: center;
+      padding: 28px 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    [data-lang] { display: none; }
+    body.lang-cs [data-lang="cs"] { display: block; }
+    body.lang-en [data-lang="en"] { display: block; }
+    body.lang-zh [data-lang="zh"] { display: block; }
+    body.lang-cs span[data-lang="cs"],
+    body.lang-en span[data-lang="en"],
+    body.lang-zh span[data-lang="zh"] { display: inline; }
+  </style>
+</head>
+<body class="lang-cs">
+
+  <header>
+    <div class="nav">
+      <div class="brand">
+        <div class="logo-box">
+          <svg viewBox="0 0 64 64" width="28" height="28">
+            <rect x="8" y="10" width="14" height="44" rx="7" fill="white"/>
+            <rect x="28" y="16" width="28" height="6" rx="3" fill="white"/>
+            <rect x="28" y="29" width="22" height="6" rx="3" fill="white"/>
+            <rect x="28" y="42" width="28" height="6" rx="3" fill="white"/>
+          </svg>
+        </div>
+        <span data-lang="cs">Přepis hovoru – Živé titulky</span>
+        <span data-lang="en">Live Call Captions</span>
+        <span data-lang="zh">通话实时字幕</span>
+      </div>
+      <div class="lang-switch">
+        <button id="btn-cs" class="active" onclick="setLang('cs')">Česky</button>
+        <button id="btn-en" onclick="setLang('en')">English</button>
+        <button id="btn-zh" onclick="setLang('zh')">中文</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div data-lang="cs">
+        <h1>Živé titulky během každého telefonního hovoru</h1>
+        <p>Přehledný přepis mluveného slova v reálném čase s barevným rozlišením hlasů, automatickým reproduktorem a rychlými hlasovými odpověďmi.</p>
+        <a href="#navod" class="badge">Návod k nastavení (1 minuta)</a>
+      </div>
+      <div data-lang="en">
+        <h1>Real-Time Live Captions for Every Phone Call</h1>
+        <p>Instant, high-accuracy speech-to-text captions with speaker color-coding, automatic speakerphone, and quick text-to-speech replies.</p>
+        <a href="#navod" class="badge">1-Minute Setup Guide</a>
+      </div>
+      <div data-lang="zh">
+        <h1>每一次通话的实时大号字幕</h1>
+        <p>高精度实时语音转文字，支持说话人颜色区分、来电自动免提与快捷语音回复。</p>
+        <a href="#navod" class="badge">1分钟设置指南</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- FUNKCE -->
+    <h2>
+      <span data-lang="cs">Hlavní funkce aplikace</span>
+      <span data-lang="en">Key Features</span>
+      <span data-lang="zh">主要功能</span>
+    </h2>
+    <div class="grid">
+      <div class="card">
+        <div data-lang="cs">
+          <h3>🎨 Barevné rozlišení hlasů</h3>
+          <p>Váš hlas a hlas volajícího jsou automaticky odlišeny výraznými barvami, takže se věty nikdy neslijí dohromady.</p>
+        </div>
+        <div data-lang="en">
+          <h3>🎨 Speaker Color-Coding</h3>
+          <p>Automatically separates both speakers by high-contrast colors so conversations stay clear and easy to read.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>🎨 说话人颜色区分</h3>
+          <p>自动以不同高对比度颜色区分通话双方，对话内容清晰不混淆。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div data-lang="cs">
+          <h3>🔊 Automatický reproduktor</h3>
+          <p>Při zahájení hovoru se titulky samy otevřou na displej a zapnou hlasitý odposlech pro čistý záznam druhé strany.</p>
+        </div>
+        <div data-lang="en">
+          <h3>🔊 Auto Speakerphone</h3>
+          <p>Automatically brings captions to the screen and enables speakerphone when a call starts.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>🔊 自动开启扬声器</h3>
+          <p>通话开始时自动弹出字幕界面并开启免提扬声器，清晰捕捉对方声音。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div data-lang="cs">
+          <h3>🗣️ Rychlé hlasové odpovědi (TTS)</h3>
+          <p>Jedním klepnutím na předvolbu nebo napsáním krátké věty telefon přečte odpověď nahlas do hovoru za vás.</p>
+        </div>
+        <div data-lang="en">
+          <h3>🗣️ Quick Voice Replies (TTS)</h3>
+          <p>Tap a preset phrase or type any message and the phone speaks it aloud during your call.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>🗣️ 快捷语音回复 (TTS)</h3>
+          <p>点击预设短语或输入任意文字，手机即可替您朗读回复对方。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div data-lang="cs">
+          <h3>🗂️ Historie hovorů v telefonu</h3>
+          <p>Po zavěšení se celý přepis automaticky uloží do paměti vašeho telefonu pro pozdější přečtení nebo zkopírování.</p>
+        </div>
+        <div data-lang="en">
+          <h3>🗂️ Local Call History</h3>
+          <p>Transcripts are saved automatically on your device so you can review or copy addresses and notes anytime.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>🗂️ 本地通话记录</h3>
+          <p>挂断后自动将通话文字保存在本地设备中，方便随时查看或复制。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- NÁVOD KROK ZA KROKEM -->
+    <h2 id="navod">
+      <span data-lang="cs">Návod k nastavení krok za krokem</span>
+      <span data-lang="en">Step-by-Step Setup Guide</span>
+      <span data-lang="zh">分步设置指南</span>
+    </h2>
+
+    <div class="step">
+      <div>
+        <span class="step-num">1</span>
+        <div data-lang="cs">
+          <h3>Získejte bezplatný API klíč v Deepgramu</h3>
+          <p>Otevřete v prohlížeči <strong>https://deepgram.com</strong>, zaregistrujte se zdarma (získáte kredit $200 na stovky hodin přepisu) a v sekci <strong>API Keys</strong> klikněte na <em>Create a New API Key</em>. Vygenerovaný klíč zkopírujte.</p>
+        </div>
+        <div data-lang="en">
