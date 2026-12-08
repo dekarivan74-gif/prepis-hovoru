@@ -199,9 +199,9 @@
         <span data-lang="zh">通话实时字幕</span>
       </div>
       <div class="lang-switch">
-        <button id="btn-cs" class="active" onclick="setLang('cs')">Česky</button>
-        <button id="btn-en" onclick="setLang('en')">English</button>
-        <button id="btn-zh" onclick="setLang('zh')">中文</button>
+        <button id="btn-cs" class="active" type="button" aria-pressed="true" onclick="setLang('cs')">Česky</button>
+        <button id="btn-en" type="button" aria-pressed="false" onclick="setLang('en')">English</button>
+        <button id="btn-zh" type="button" aria-pressed="false" onclick="setLang('zh')">中文</button>
       </div>
     </div>
 
@@ -307,3 +307,138 @@
         </div>
         <div data-lang="en">
           <h3>Get a Free Deepgram API Key</h3>
+          <p>Visit <strong>https://deepgram.com</strong>, create a free account, then open <strong>API Keys</strong> and select <em>Create a New API Key</em>. Copy the generated key.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>获取免费的 Deepgram API 密钥</h3>
+          <p>访问 <strong>https://deepgram.com</strong> 并注册免费账户，然后打开 <strong>API Keys</strong>，选择 <em>Create a New API Key</em>。复制生成的密钥。</p>
+        </div>
+      </div>
+      <div class="img-slot">
+        <span data-lang="cs">Zástupné místo pro obrázek</span>
+        <span data-lang="en">Screenshot placeholder</span>
+        <span data-lang="zh">截图占位符</span>
+        <strong>step1.png</strong>
+      </div>
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="step-num">2</span>
+        <div data-lang="cs">
+          <h3>Zadejte API klíč do aplikace</h3>
+          <p>Otevřete nastavení aplikace, vložte zkopírovaný klíč Deepgram do pole pro API klíč a nastavení uložte.</p>
+        </div>
+        <div data-lang="en">
+          <h3>Enter the API Key in the App</h3>
+          <p>Open the app settings, paste your copied Deepgram API key into the API key field, and save your settings.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>在应用中输入 API 密钥</h3>
+          <p>打开应用设置，将复制的 Deepgram API 密钥粘贴到 API 密钥栏，然后保存设置。</p>
+        </div>
+      </div>
+      <div class="img-slot">
+        <span data-lang="cs">Zástupné místo pro obrázek</span>
+        <span data-lang="en">Screenshot placeholder</span>
+        <span data-lang="zh">截图占位符</span>
+        <strong>step2.png</strong>
+      </div>
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="step-num">3</span>
+        <div data-lang="cs">
+          <h3>Povolte potřebná oprávnění a vyzkoušejte titulky</h3>
+          <p>Udělejte zkušební hovor a při výzvě povolte mikrofon a oznámení. Jakmile začne hovor, ověřte, že se přepis zobrazuje správně.</p>
+        </div>
+        <div data-lang="en">
+          <h3>Allow Permissions and Try Live Captions</h3>
+          <p>Make a test call and allow microphone and notification access when prompted. Once the call starts, check that captions appear correctly.</p>
+        </div>
+        <div data-lang="zh">
+          <h3>授予所需权限并试用实时字幕</h3>
+          <p>拨打一通测试电话，并在提示时允许使用麦克风和通知。通话开始后，确认字幕显示正常。</p>
+        </div>
+      </div>
+      <div class="img-slot">
+        <span data-lang="cs">Zástupné místo pro obrázek</span>
+        <span data-lang="en">Screenshot placeholder</span>
+        <span data-lang="zh">截图占位符</span>
+        <strong>step3.png</strong>
+      </div>
+    </div>
+
+    <h2>
+      <span data-lang="cs">Často kladené otázky</span>
+      <span data-lang="en">Frequently Asked Questions</span>
+      <span data-lang="zh">常见问题</span>
+    </h2>
+    <details>
+      <summary>
+        <span data-lang="cs">Potřebuji API klíč Deepgram?</span>
+        <span data-lang="en">Do I need a Deepgram API key?</span>
+        <span data-lang="zh">我需要 Deepgram API 密钥吗？</span>
+      </summary>
+      <div data-lang="cs"><p>Ano. Aplikace používá váš API klíč Deepgram ke zpracování přepisu řeči.</p></div>
+      <div data-lang="en"><p>Yes. The app uses your Deepgram API key to process speech transcription.</p></div>
+      <div data-lang="zh"><p>需要。应用使用您的 Deepgram API 密钥处理语音转写。</p></div>
+    </details>
+    <details>
+      <summary>
+        <span data-lang="cs">Kde najdu uložené přepisy?</span>
+        <span data-lang="en">Where can I find saved transcripts?</span>
+        <span data-lang="zh">在哪里可以找到保存的转写记录？</span>
+      </summary>
+      <div data-lang="cs"><p>Historie hovorů se ukládá lokálně v telefonu a je dostupná v aplikaci.</p></div>
+      <div data-lang="en"><p>Call history is stored locally on your phone and is available in the app.</p></div>
+      <div data-lang="zh"><p>通话记录保存在手机本地，可在应用中查看。</p></div>
+    </details>
+    <details>
+      <summary>
+        <span data-lang="cs">Funguje aplikace bez připojení k internetu?</span>
+        <span data-lang="en">Does the app work without an internet connection?</span>
+        <span data-lang="zh">没有互联网连接时应用可以使用吗？</span>
+      </summary>
+      <div data-lang="cs"><p>Ne. Přepis řeči vyžaduje internetové připojení a službu Deepgram.</p></div>
+      <div data-lang="en"><p>No. Speech transcription requires an internet connection and the Deepgram service.</p></div>
+      <div data-lang="zh"><p>不可以。语音转写需要互联网连接和 Deepgram 服务。</p></div>
+    </details>
+  </main>
+
+  <footer>
+    <p data-lang="cs">© Přepis hovoru. Všechna práva vyhrazena.</p>
+    <p data-lang="en">© Live Call Captions. All rights reserved.</p>
+    <p data-lang="zh">© 通话实时字幕。保留所有权利。</p>
+    <p>
+      <a href="privacy-policy.html">
+        <span data-lang="cs">Zásady ochrany osobních údajů</span>
+        <span data-lang="en">Privacy Policy</span>
+        <span data-lang="zh">隐私政策</span>
+      </a>
+    </p>
+  </footer>
+
+  <script>
+    const languages = ["cs", "en", "zh"];
+
+    function setLang(language) {
+      if (!languages.includes(language)) {
+        throw new RangeError(`Unsupported language: ${language}`);
+      }
+
+      document.documentElement.lang = language;
+      document.body.classList.remove(...languages.map((code) => `lang-${code}`));
+      document.body.classList.add(`lang-${language}`);
+
+      languages.forEach((code) => {
+        const button = document.getElementById(`btn-${code}`);
+        const isActive = code === language;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+      });
+    }
+  </script>
+</body>
+</html>
