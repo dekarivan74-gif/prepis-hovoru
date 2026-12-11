@@ -1,13 +1,16 @@
 package cz.prepis.hovoru
 
 import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -36,7 +39,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,7 +60,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +83,7 @@ fun Screen() {
     val status by TranscriptStore.status.collectAsState()
     val finalSegments by TranscriptStore.finalSegments.collectAsState()
     val interim by TranscriptStore.interim.collectAsState()
+    val interimSpeaker by TranscriptStore.interimSpeaker.collectAsState()
     val error by TranscriptStore.error.collectAsState()
     val warning by TranscriptStore.warning.collectAsState()
     val callActive by TranscriptStore.callActive.collectAsState()
@@ -90,30 +92,54 @@ fun Screen() {
     var showApiKeyInput by remember { mutableStateOf(apiKey.isBlank()) }
     var keepAwake by remember { mutableStateOf(Prefs.keepAwake(ctx)) }
     var autoStart by remember { mutableStateOf(Prefs.autoStart(ctx)) }
-    var speechEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var speechReady by remember { mutableStateOf(false) }
-
-    DisposableEffect(ctx) {
-        lateinit var engine: TextToSpeech
-        engine = TextToSpeech(ctx.applicationContext) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                val languageResult = engine.setLanguage(Locale.getDefault())
-                speechReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
-                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
-            }
-        }
-        speechEngine = engine
-        onDispose {
-            speechReady = false
-            speechEngine = null
-            engine.shutdown()
-        }
+    var captionFontSize by remember { mutableStateOf(Prefs.captionFontSize(ctx)) }
+    var speakerTheme by remember { mutableStateOf(Prefs.speakerTheme(ctx)) }
+    var ownSpeaker by remember { mutableStateOf(Prefs.ownSpeaker(ctx)) }
+    var showOwnSpeech by remember { mutableStateOf(Prefs.showOwnSpeech(ctx)) }
+    var showSettings by remember { mutableStateOf(false) }
+    var contactsPermissionGranted by remember {
+        mutableStateOf(
+            ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
     }
-
     val running = status == TranscriptStore.Status.RUNNING
 
     fun hasMic() = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
+
+    fun lookupContactName(context: Context, phoneNumber: String): String? {
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return null
+
+        val lookupUri = Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(phoneNumber)
+        )
+        return try {
+            context.contentResolver.query(
+                lookupUri,
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
+        } catch (_: SecurityException) {
+            Toast.makeText(
+                context,
+                R.string.contacts_lookup_unavailable,
+                Toast.LENGTH_LONG
+            ).show()
+            null
+        }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -142,6 +168,96 @@ fun Screen() {
                 ctx.getString(R.string.autostart_permissions_required),
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        contactsPermissionGranted = granted
+        Toast.makeText(
+            ctx,
+            if (granted) R.string.contacts_permission_granted
+            else R.string.contacts_permission_denied,
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    val contactPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val contactUri = result.data?.data
+            if (contactUri == null) {
+                Toast.makeText(ctx, R.string.contact_not_found, Toast.LENGTH_LONG).show()
+            } else {
+                val columns = arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                )
+                val pickedContact = try {
+                    ctx.contentResolver.query(contactUri, columns, null, null, null)?.use {
+                        if (!it.moveToFirst()) {
+                            null
+                        } else {
+                            val nameIndex = it.getColumnIndex(
+                                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                            )
+                            val numberIndex = it.getColumnIndex(
+                                ContactsContract.CommonDataKinds.Phone.NUMBER
+                            )
+                            val name =
+                                if (nameIndex >= 0) it.getString(nameIndex).orEmpty() else ""
+                            val number =
+                                if (numberIndex >= 0) it.getString(numberIndex).orEmpty() else ""
+                            name to number
+                        }
+                    }
+                } catch (_: SecurityException) {
+                    Toast.makeText(ctx, R.string.contact_not_found, Toast.LENGTH_LONG).show()
+                    null
+                }
+                if (pickedContact == null) {
+                    Toast.makeText(ctx, R.string.contact_not_found, Toast.LENGTH_LONG).show()
+                } else {
+                    val number = pickedContact.second.trim()
+                    if (number.isEmpty()) {
+                        Toast.makeText(
+                            ctx,
+                            R.string.contact_phone_missing,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        val pickerName = pickedContact.first.trim()
+                        val contactName = if (contactsPermissionGranted) {
+                            lookupContactName(ctx, number) ?: pickerName
+                        } else {
+                            pickerName
+                        }
+                        try {
+                            ctx.startActivity(
+                                Intent(
+                                    Intent.ACTION_DIAL,
+                                    Uri.fromParts("tel", number, null)
+                                )
+                            )
+                            contactName.takeIf { it.isNotBlank() }?.let { name ->
+                                Toast.makeText(
+                                    ctx,
+                                    ctx.getString(R.string.dialing_contact, name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                ctx,
+                                R.string.dialer_unavailable,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -213,6 +329,67 @@ fun Screen() {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                ctx.getString(R.string.app_name),
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(
+                onClick = {
+                    contactPickerLauncher.launch(
+                        Intent(Intent.ACTION_PICK)
+                            .setType(ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE)
+                    )
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(ctx.getString(R.string.contacts_call), fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = { showSettings = true },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text("⚙️ ${ctx.getString(R.string.settings)}", fontSize = 12.sp)
+            }
+        }
+
+        if (showSettings) {
+            CaptionSettingsDialog(
+                captionFontSize = captionFontSize,
+                onCaptionFontSizeChange = {
+                    captionFontSize = it
+                    Prefs.setCaptionFontSize(ctx, it)
+                },
+                speakerTheme = speakerTheme,
+                onSpeakerThemeChange = {
+                    speakerTheme = it
+                    Prefs.setSpeakerTheme(ctx, it)
+                },
+                ownSpeaker = ownSpeaker,
+                onOwnSpeakerChange = {
+                    ownSpeaker = it
+                    Prefs.setOwnSpeaker(ctx, it)
+                },
+                showOwnSpeech = showOwnSpeech,
+                onShowOwnSpeechChange = {
+                    showOwnSpeech = it
+                    Prefs.setShowOwnSpeech(ctx, it)
+                },
+                contactsPermissionGranted = contactsPermissionGranted,
+                onRequestContactsPermission = {
+                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                },
+                onDismiss = { showSettings = false }
+            )
+        }
+
         // Stav
         Box(
             Modifier
@@ -308,20 +485,22 @@ fun Screen() {
         }
 
         // Titulky
+        val visibleFinalSegments = finalSegments.filter {
+            showOwnSpeech || it.speaker != ownSpeaker
+        }
+        val visibleInterim = interim.takeIf {
+            showOwnSpeech || interimSpeaker != ownSpeaker
+        }.orEmpty()
         val captions = buildAnnotatedString {
-            finalSegments.forEachIndexed { index, segment ->
+            visibleFinalSegments.forEachIndexed { index, segment ->
                 if (index > 0) append("\n")
-                val speakerColor = when (segment.speaker) {
-                    0 -> Color(0xFF38BDF8)
-                    1 -> Color(0xFFFACC15)
-                    else -> Color(0xFF4ADE80)
-                }
+                val speakerColor = speakerColor(speakerTheme, segment.speaker)
                 withStyle(SpanStyle(color = speakerColor)) {
                     when (segment.speaker) {
                         0 -> withStyle(
                             SpanStyle(
                                 color = speakerColor.copy(alpha = 0.75f),
-                                fontSize = 16.sp,
+                                fontSize = (captionFontSize - 8).coerceAtLeast(12).sp,
                                 fontWeight = FontWeight.Medium
                             )
                         ) {
@@ -331,7 +510,7 @@ fun Screen() {
                         1 -> withStyle(
                             SpanStyle(
                                 color = speakerColor.copy(alpha = 0.75f),
-                                fontSize = 16.sp,
+                                fontSize = (captionFontSize - 8).coerceAtLeast(12).sp,
                                 fontWeight = FontWeight.Medium
                             )
                         ) {
@@ -342,9 +521,14 @@ fun Screen() {
                     append(segment.text)
                 }
             }
-            if (interim.isNotEmpty()) {
-                if (finalSegments.isNotEmpty()) append("\n")
-                withStyle(SpanStyle(color = Color(0xFF94A3B8))) { append(interim) }
+            if (visibleInterim.isNotEmpty()) {
+                if (visibleFinalSegments.isNotEmpty()) append("\n")
+                withStyle(
+                    SpanStyle(
+                        color = speakerColor(speakerTheme, interimSpeaker),
+                        fontSize = captionFontSize.sp
+                    )
+                ) { append(visibleInterim) }
             }
         }
         Box(
@@ -361,34 +545,10 @@ fun Screen() {
                 } else {
                     captions
                 },
-                fontSize = 24.sp,
-                lineHeight = 32.sp,
+                fontSize = captionFontSize.sp,
+                lineHeight = (captionFontSize + 8).sp,
                 color = Color.Gray
             )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(
-                R.string.quick_reply_wait,
-                R.string.quick_reply_understood,
-                R.string.quick_reply_later
-            ).forEach { reply ->
-                OutlinedButton(
-                    onClick = {
-                        speechEngine?.speak(
-                            ctx.getString(reply),
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "quick_reply_$reply"
-                        )
-                    },
-                    enabled = speechReady,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
-                ) {
-                    Text(ctx.getString(reply), fontSize = 11.sp)
-                }
-            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -7,23 +7,62 @@
   <style>
     body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #1e293b; }
     h1, h2 { color: #0f766e; }
+    section { border-bottom: 1px solid #cbd5e1; margin-bottom: 36px; padding-bottom: 24px; }
   </style>
 </head>
 <body>
-  <h1>Privacy Policy – Live Call Captions (Přepis hovoru)</h1>
-  <p><strong>Effective Date:</strong> December 2026</p>
+  <h1>Privacy Policy / Zásady ochrany soukromí / 隐私政策</h1>
+  <p><strong>Effective Date / Platnost od / 生效日期:</strong> December 2026</p>
 
-  <h2>1. Data Collection &amp; Audio Processing</h2>
-  <p>Live Call Captions ("the App") is an assistive speech-to-text tool designed for real-time call transcription. The App does not collect, store, or transmit personal data, contacts, or call logs to the developer's servers.</p>
-  <p>During active transcription, live audio is streamed securely (encrypted via TLS/WSS) directly from your device to the <strong>Deepgram</strong> speech recognition API using your own personal Deepgram API key. Audio is processed in real time solely to generate captions and is not stored by the developer.</p>
+  <section lang="en">
+    <h2>English</h2>
+    <h3>1. Data and audio processing</h3>
+    <p>Live Call Captions ("the App") is an assistive speech-to-text tool. The App does not send contacts or call logs to the developer. During active transcription, live audio is streamed securely (TLS/WSS) from your device to the Deepgram speech recognition API using your own API key. Audio is processed to generate captions and is not stored by the developer.</p>
 
-  <h2>2. Local Storage &amp; Permissions</h2>
-  <ul>
-    <li><strong>Microphone &amp; Phone State:</strong> Used exclusively to capture call audio and automatically open captions during calls when enabled by the user.</li>
-    <li><strong>Accessibility Service:</strong> Used solely to keep the transcription service active in the background and bring the caption screen to the foreground during calls.</li>
-    <li><strong>Local History:</strong> Call transcripts and your API key are stored locally on your device only and can be deleted anytime inside the App.</li>
-  </ul>
+    <h3>2. Local storage and permissions</h3>
+    <ul>
+      <li><strong>Microphone and phone state:</strong> Used to capture call audio and, when enabled, detect call state and open captions.</li>
+      <li><strong>Contacts (<code>READ_CONTACTS</code>):</strong> Optional. Used only on your device to look up selected contact names and phone numbers when dialing. Contact data is never uploaded or shared.</li>
+      <li><strong>Accessibility service:</strong> Used to keep the transcription service active in the background and bring the caption screen to the foreground during calls.</li>
+      <li><strong>Local settings:</strong> Your API key and preferences are stored locally on your device. Captions are held in app memory for the active session; the App does not provide persistent transcript history.</li>
+    </ul>
 
-  <h2>3. Contact</h2>
-  <p>If you have any questions about this Privacy Policy, please contact the developer via the support email listed in Huawei AppGallery.</p>
+    <h3>3. Contact</h3>
+    <p>For questions about this policy, contact the developer via the support email listed in Huawei AppGallery.</p>
+  </section>
+
+  <section lang="cs">
+    <h2>Čeština</h2>
+    <h3>1. Zpracování údajů a zvuku</h3>
+    <p>Přepis hovoru („aplikace“) je asistenční nástroj pro převod řeči na text. Aplikace neodesílá kontakty ani záznamy hovorů vývojáři. Během aktivního přepisu se živý zvuk zabezpečeně (TLS/WSS) přenáší ze zařízení do služby rozpoznávání řeči Deepgram pomocí vašeho vlastního API klíče. Zvuk se zpracovává za účelem vytvoření titulků a vývojář jej neukládá.</p>
+
+    <h3>2. Místní úložiště a oprávnění</h3>
+    <ul>
+      <li><strong>Mikrofon a stav telefonu:</strong> Používají se k zachycení zvuku hovoru a při zapnutí také ke zjištění stavu hovoru a otevření titulků.</li>
+      <li><strong>Kontakty (<code>READ_CONTACTS</code>):</strong> Volitelné oprávnění. Používá se pouze v zařízení k vyhledání jmen a telefonních čísel vybraných kontaktů při vytáčení. Kontakty se nikdy neodesílají ani nesdílejí.</li>
+      <li><strong>Služba Zpřístupnění:</strong> Slouží k udržení služby přepisu na pozadí a zobrazení obrazovky s titulky během hovoru.</li>
+      <li><strong>Místní nastavení:</strong> API klíč a předvolby se ukládají pouze v zařízení. Titulky zůstávají v paměti aplikace během aktivní relace; aplikace neposkytuje trvalou historii přepisů.</li>
+    </ul>
+
+    <h3>3. Kontakt</h3>
+    <p>S dotazy k těmto zásadám kontaktujte vývojáře prostřednictvím e-mailu podpory uvedeného v Huawei AppGallery.</p>
+  </section>
+
+  <section lang="zh-Hans">
+    <h2>简体中文</h2>
+    <h3>1. 数据与音频处理</h3>
+    <p>通话实时字幕（“本应用”）是一款辅助语音转文字工具。本应用不会向开发者发送联系人或通话记录。转写期间，实时音频会通过 TLS/WSS 加密，从您的设备传输到 Deepgram 语音识别 API，并使用您自己的 API 密钥。音频仅用于生成字幕，开发者不会存储音频。</p>
+
+    <h3>2. 本地存储与权限</h3>
+    <ul>
+      <li><strong>麦克风和电话状态：</strong>用于采集通话音频；启用后，也用于检测通话状态并打开字幕。</li>
+      <li><strong>联系人（<code>READ_CONTACTS</code>）：</strong>可选权限。仅在您的设备上查找所选联系人的姓名和电话号码以便拨号。联系人绝不会被上传或分享。</li>
+      <li><strong>无障碍服务：</strong>用于在后台保持转写服务运行，并在通话期间将字幕界面显示在前台。</li>
+      <li><strong>本地设置：</strong>API 密钥和偏好设置仅保存在您的设备上。字幕仅在当前会话期间保存在应用内存中；本应用不提供持久化的转写历史记录。</li>
+    </ul>
+
+    <h3>3. 联系方式</h3>
+    <p>如对本隐私政策有疑问，请通过华为 AppGallery 中列出的支持邮箱联系开发者。</p>
+  </section>
 </body>
+</html>
