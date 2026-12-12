@@ -56,6 +56,7 @@
     <string name="contacts_lookup_unavailable">无法查找联系人姓名，请检查联系人权限。</string>
     <string name="service_foreground_error">无法启动前台服务。请检查麦克风权限。</string>
     <string name="missing_api_key">未设置 Deepgram API 密钥，请在设置中添加。</string>
+    <string name="api_key_settings_prompt">请先在“设置”中添加 Deepgram API 密钥，然后开始转写。</string>
     <string name="microphone_silence_warning">麦克风没有采集到声音，系统可能在通话期间屏蔽了音频。请开启免提。</string>
     <string name="audio_recording_error">无法开始录音。麦克风可能正被占用或已被屏蔽。</string>
     <string name="notification_channel">通话转写</string>

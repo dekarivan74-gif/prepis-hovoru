@@ -56,6 +56,7 @@
     <string name="contacts_lookup_unavailable">Jméno kontaktu nelze načíst. Zkontrolujte oprávnění ke kontaktům.</string>
     <string name="service_foreground_error">Službu nelze spustit na popředí. Zkontroluj oprávnění k mikrofonu.</string>
     <string name="missing_api_key">Chybí klíč Deepgram API. Ulož ho v nastavení.</string>
+    <string name="api_key_settings_prompt">Nejprve přidejte klíč Deepgram API v Nastavení.</string>
     <string name="microphone_silence_warning">Mikrofon nezachycuje zvuk – systém ho během hovoru blokuje. Zapni hlasitý odposlech.</string>
     <string name="audio_recording_error">Nelze spustit nahrávání zvuku. Mikrofon může být obsazený nebo zablokovaný.</string>
     <string name="notification_channel">Přepis hovoru</string>

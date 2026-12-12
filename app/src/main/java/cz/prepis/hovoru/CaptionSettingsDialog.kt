@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +41,13 @@ internal fun speakerColor(theme: Int, speaker: Int): Color =
 
 @Composable
 fun CaptionSettingsDialog(
+    apiKey: String,
+    onApiKeyChange: (String) -> Unit,
+    showApiKeyInput: Boolean,
+    onShowApiKeyInputChange: (Boolean) -> Unit,
+    onSaveApiKey: () -> Unit,
+    onOpenMicrophoneSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     captionFontSize: Int,
     onCaptionFontSizeChange: (Int) -> Unit,
     speakerTheme: Int,
@@ -73,6 +83,42 @@ fun CaptionSettingsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (showApiKeyInput) {
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = onApiKeyChange,
+                        label = { Text(context.getString(R.string.api_key_label)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = onSaveApiKey,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(context.getString(R.string.save_api_key))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { onShowApiKeyInputChange(true) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(context.getString(R.string.change_api_key))
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenMicrophoneSettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(context.getString(R.string.microphone))
+                }
+                OutlinedButton(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(context.getString(R.string.accessibility))
+                }
+
                 Text(context.getString(R.string.caption_font_size))
                 fontOptions.chunked(2).forEach { rowOptions ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

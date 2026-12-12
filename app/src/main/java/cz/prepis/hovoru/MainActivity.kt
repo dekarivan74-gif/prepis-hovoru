@@ -34,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -57,7 +56,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -285,6 +283,13 @@ fun Screen() {
     }
 
     fun startNow() {
+        if (apiKey.isBlank()) {
+            showApiKeyInput = true
+            showSettings = true
+            Toast.makeText(ctx, R.string.api_key_settings_prompt, Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val need = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             add(Manifest.permission.READ_PHONE_STATE)
@@ -414,6 +419,30 @@ fun Screen() {
 
         if (showSettings) {
             CaptionSettingsDialog(
+                apiKey = apiKey,
+                onApiKeyChange = { apiKey = it },
+                showApiKeyInput = showApiKeyInput,
+                onShowApiKeyInputChange = { showApiKeyInput = it },
+                onSaveApiKey = {
+                    val savedApiKey = apiKey.trim()
+                    if (savedApiKey.isEmpty()) {
+                        Toast.makeText(ctx, R.string.api_key_empty, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Prefs.setApiKey(ctx, savedApiKey)
+                        apiKey = savedApiKey
+                        showApiKeyInput = false
+                        Toast.makeText(ctx, R.string.api_key_saved, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onOpenMicrophoneSettings = {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.parse("package:${ctx.packageName}"))
+                    )
+                },
+                onOpenAccessibilitySettings = {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
                 captionFontSize = captionFontSize,
                 onCaptionFontSizeChange = {
                     captionFontSize = it
@@ -464,46 +493,6 @@ fun Screen() {
             Text(warning, color = Color(0xFFFFB74D), fontSize = 14.sp)
         }
 
-        // Nastavení
-        if (showApiKeyInput) {
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                label = { Text(ctx.getString(R.string.api_key_label)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showApiKeyInput) {
-                Button(onClick = {
-                    val savedApiKey = apiKey.trim()
-                    if (savedApiKey.isEmpty()) {
-                        Toast.makeText(ctx, R.string.api_key_empty, Toast.LENGTH_SHORT).show()
-                        return@Button
-                    }
-                    Prefs.setApiKey(ctx, savedApiKey)
-                    apiKey = savedApiKey
-                    showApiKeyInput = false
-                    Toast.makeText(ctx, R.string.api_key_saved, Toast.LENGTH_SHORT).show()
-                }) { Text(ctx.getString(R.string.save_api_key)) }
-            } else {
-                OutlinedButton(
-                    onClick = { showApiKeyInput = true },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text(ctx.getString(R.string.change_api_key), fontSize = 12.sp) }
-            }
-            OutlinedButton(onClick = {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                        .setData(Uri.parse("package:${ctx.packageName}"))
-                )
-            }) { Text(ctx.getString(R.string.microphone)) }
-            OutlinedButton(onClick = {
-                ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }) { Text(ctx.getString(R.string.accessibility)) }
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = keepAwake, onCheckedChange = {
                 keepAwake = it; Prefs.setKeepAwake(ctx, it)
@@ -530,7 +519,8 @@ fun Screen() {
             Button(
                 onClick = { if (running) TranscriptionService.stop(ctx) else startNow() },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (running) Color(0xFFC62828) else Color(0xFF2E7D32)
+                    containerColor = if (running) Color(0xFFC62828) else Color(0xFF4CAF50),
+                    contentColor = if (running) Color.White else Color(0xFF111827)
                 ),
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
@@ -539,7 +529,9 @@ fun Screen() {
                     ctx.getString(
                         if (running) R.string.stop_transcription else R.string.start_transcription
                     ),
-                    fontSize = 16.sp
+                    color = if (running) Color.White else Color(0xFF111827),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Button(
@@ -553,11 +545,19 @@ fun Screen() {
                         hangUp()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFB91C1C),
+                    contentColor = Color.White
+                ),
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Text(ctx.getString(R.string.end_call), fontSize = 16.sp)
+                Text(
+                    ctx.getString(R.string.end_call),
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
