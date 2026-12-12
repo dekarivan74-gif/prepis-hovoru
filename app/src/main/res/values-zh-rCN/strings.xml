@@ -9,6 +9,7 @@
     <string name="call_in_progress">通话中</string>
     <string name="api_key_label">DEEPGRAM_API_KEY</string>
     <string name="api_key_saved">API 密钥已保存</string>
+    <string name="api_key_empty">请先输入 API 密钥</string>
     <string name="save_api_key">保存密钥</string>
     <string name="change_api_key">更改 API 密钥</string>
     <string name="microphone">麦克风</string>
@@ -24,7 +25,12 @@
     <string name="copied">已复制</string>
     <string name="copy">复制</string>
     <string name="settings">设置</string>
-    <string name="contacts_call">联系人 / 拨号</string>
+    <string name="contacts">联系人</string>
+    <string name="dialer">拨号盘</string>
+    <string name="end_call">挂断</string>
+    <string name="end_call_permission_denied">需要通话权限才能挂断。</string>
+    <string name="end_call_unavailable">此设备无法挂断电话。</string>
+    <string name="no_call_to_end">当前没有正在通话或响铃的电话。</string>
     <string name="caption_font_size">字幕字体大小</string>
     <string name="font_size_small">小</string>
     <string name="font_size_medium">中</string>

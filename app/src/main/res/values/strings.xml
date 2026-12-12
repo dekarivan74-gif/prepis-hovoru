@@ -9,6 +9,7 @@
     <string name="call_in_progress">Probíhá hovor</string>
     <string name="api_key_label">DEEPGRAM_API_KEY</string>
     <string name="api_key_saved">Klíč byl uložen</string>
+    <string name="api_key_empty">Zadejte nejprve API klíč</string>
     <string name="save_api_key">Uložit klíč</string>
     <string name="change_api_key">Změnit API klíč</string>
     <string name="microphone">Mikrofon</string>
@@ -24,7 +25,12 @@
     <string name="copied">Zkopírováno</string>
     <string name="copy">Kopírovat</string>
     <string name="settings">Nastavení</string>
-    <string name="contacts_call">Kontakty / Volat</string>
+    <string name="contacts">Kontakty</string>
+    <string name="dialer">Číselník</string>
+    <string name="end_call">Ukončit hovor</string>
+    <string name="end_call_permission_denied">Bez oprávnění nelze hovor ukončit.</string>
+    <string name="end_call_unavailable">Ukončení hovoru není na tomto zařízení dostupné.</string>
+    <string name="no_call_to_end">Není aktivní ani vyzvánějící hovor.</string>
     <string name="caption_font_size">Velikost písma titulků</string>
     <string name="font_size_small">Malá</string>
     <string name="font_size_medium">Střední</string>

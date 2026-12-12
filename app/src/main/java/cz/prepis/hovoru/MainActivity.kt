@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.telecom.TelecomManager
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.view.WindowManager
@@ -294,6 +295,40 @@ fun Screen() {
         else permLauncher.launch(need.toTypedArray())
     }
 
+    fun hangUp() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            Toast.makeText(ctx, R.string.end_call_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (ctx.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            Toast.makeText(ctx, R.string.end_call_permission_denied, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val telecomManager = ctx.getSystemService(TelecomManager::class.java)
+        if (telecomManager == null) {
+            Toast.makeText(ctx, R.string.end_call_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            if (!telecomManager.endCall()) {
+                Toast.makeText(ctx, R.string.no_call_to_end, Toast.LENGTH_SHORT).show()
+            }
+        } catch (_: SecurityException) {
+            Toast.makeText(ctx, R.string.end_call_permission_denied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val endCallPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) hangUp()
+        else Toast.makeText(ctx, R.string.end_call_permission_denied, Toast.LENGTH_SHORT).show()
+    }
+
     LaunchedEffect(keepAwake, running) {
         if (keepAwake && running) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -318,9 +353,14 @@ fun Screen() {
         TranscriptStore.Status.ERROR -> ctx.getString(R.string.status_error)
     }
     val statusColor = when (status) {
-        TranscriptStore.Status.READY -> Color(0xFF2E7D32)
+        TranscriptStore.Status.READY -> Color(0xFF81C784)
         TranscriptStore.Status.RUNNING -> Color(0xFF1565C0)
         TranscriptStore.Status.ERROR -> Color(0xFFC62828)
+    }
+    val statusTextColor = if (status == TranscriptStore.Status.READY) {
+        Color(0xFF111827)
+    } else {
+        Color.White
     }
 
     Column(
@@ -350,7 +390,19 @@ fun Screen() {
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text(ctx.getString(R.string.contacts_call), fontSize = 12.sp)
+                Text(ctx.getString(R.string.contacts), fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = {
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_DIAL))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(ctx, R.string.dialer_unavailable, Toast.LENGTH_LONG).show()
+                    }
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(ctx.getString(R.string.dialer), fontSize = 12.sp)
             }
             OutlinedButton(
                 onClick = { showSettings = true },
@@ -398,14 +450,14 @@ fun Screen() {
                 .padding(14.dp)
         ) {
             Column {
-                Text(statusText, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(statusText, color = statusTextColor, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 if (callActive) Text(
                     ctx.getString(R.string.call_in_progress),
-                    color = Color.White,
+                    color = statusTextColor,
                     fontSize = 14.sp
                 )
                 if (status == TranscriptStore.Status.ERROR && error.isNotEmpty())
-                    Text(error, color = Color.White, fontSize = 14.sp)
+                    Text(error, color = statusTextColor, fontSize = 14.sp)
             }
         }
         if (warning.isNotEmpty()) {
@@ -427,11 +479,13 @@ fun Screen() {
             if (showApiKeyInput) {
                 Button(onClick = {
                     val savedApiKey = apiKey.trim()
-                    Prefs.setApiKey(ctx, savedApiKey)
-                    if (savedApiKey.isNotEmpty()) {
-                        apiKey = savedApiKey
-                        showApiKeyInput = false
+                    if (savedApiKey.isEmpty()) {
+                        Toast.makeText(ctx, R.string.api_key_empty, Toast.LENGTH_SHORT).show()
+                        return@Button
                     }
+                    Prefs.setApiKey(ctx, savedApiKey)
+                    apiKey = savedApiKey
+                    showApiKeyInput = false
                     Toast.makeText(ctx, R.string.api_key_saved, Toast.LENGTH_SHORT).show()
                 }) { Text(ctx.getString(R.string.save_api_key)) }
             } else {
@@ -467,21 +521,44 @@ fun Screen() {
             )
         }
         // Start / stop
-        Button(
-            onClick = { if (running) TranscriptionService.stop(ctx) else startNow() },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (running) Color(0xFFC62828) else Color(0xFF2E7D32)
-            ),
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp)
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                ctx.getString(
-                    if (running) R.string.stop_transcription else R.string.start_transcription
+            Button(
+                onClick = { if (running) TranscriptionService.stop(ctx) else startNow() },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (running) Color(0xFFC62828) else Color(0xFF2E7D32)
                 ),
-                fontSize = 20.sp
-            )
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    ctx.getString(
+                        if (running) R.string.stop_transcription else R.string.start_transcription
+                    ),
+                    fontSize = 16.sp
+                )
+            }
+            Button(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                        ctx.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        endCallPermissionLauncher.launch(Manifest.permission.ANSWER_PHONE_CALLS)
+                    } else {
+                        hangUp()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(ctx.getString(R.string.end_call), fontSize = 16.sp)
+            }
         }
 
         // Titulky
